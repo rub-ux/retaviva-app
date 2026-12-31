@@ -330,7 +330,7 @@ export default function WelcomeAuthScreen({
         </p>
       </footer>
 
-      {/* Aviso breve legal (evita enlaces muertos) */}
+      {/* Modal legal con enlace al documento completo */}
       {legalDoc && (
         <div
           role="dialog"
@@ -347,9 +347,22 @@ export default function WelcomeAuthScreen({
             </h2>
             <p className="text-xs leading-relaxed text-ink-muted">
               {legalDoc === 'terminos'
-                ? 'Antes de publicar en Google Play y App Store enlazaremos aquí tus términos definitivos sobre uso comunitario, reportes y moderación de canchas.'
-                : 'Tus datos de perfil y check-in solo se comparten con usuarios registrados según tu interruptor de privacidad. Podrás eliminar tu cuenta y datos en cualquier momento desde tu Pasaporte.'}
+                ? 'RetaViva es una plataforma comunitaria para ubicar canchas públicas y organizar retas. Respeta a los demás jugadores, evita ubicaciones o fotos falsas y reporta cualquier dato incorrecto.'
+                : 'Usamos tu cuenta, perfil y ubicación GPS puntual únicamente para operar el mapa, las retas y el check-in presencial. Puedes ocultar tu perfil o eliminar tu cuenta cuando quieras desde tu Pasaporte.'}
             </p>
+            <a
+              href={`${import.meta.env.BASE_URL}${
+                legalDoc === 'terminos' ? 'terminos.html' : 'privacidad.html'
+              }`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex w-full items-center justify-center gap-1 rounded-full border border-outline-soft bg-surface-container py-2 text-xs font-bold text-ink transition active:scale-95"
+            >
+              Leer documento completo
+              <span className="material-symbols-outlined text-[15px]">
+                open_in_new
+              </span>
+            </a>
             <button
               type="button"
               onClick={() => setLegalDoc(null)}
