@@ -1,27 +1,50 @@
 import { useState } from 'react';
+import { signInWithMagicLink } from '../services/retavivaApi.js';
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const PENDING_SESSION_KEY = 'retaviva_pending_session';
 
 export default function WelcomeAuthScreen({
   onContinueGoogle,
   onContinueApple,
-  onContinueEmail,
   onExploreAsGuest,
 }) {
   const [showEmailForm, setShowEmailForm] = useState(false);
   const [email, setEmail] = useState('');
+  const [magicLinkSentTo, setMagicLinkSentTo] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [legalDoc, setLegalDoc] = useState(null); // null | 'terminos' | 'privacidad'
 
-  function handleEmailSubmit(e) {
+  async function handleEmailSubmit(e) {
     e.preventDefault();
     const clean = email.trim();
     if (!EMAIL_REGEX.test(clean)) {
       setError('Escribe un correo electrónico válido para continuar.');
       return;
     }
+
     setError('');
-    onContinueEmail(clean);
+    setIsSubmitting(true);
+    try {
+      sessionStorage.removeItem(PENDING_SESSION_KEY);
+      await signInWithMagicLink(clean);
+      setMagicLinkSentTo(clean);
+    } catch (err) {
+      console.error('Error enviando enlace mágico:', err);
+      const msg = String(err?.message || '').toLowerCase();
+      if (msg.includes('rate limit') || msg.includes('seconds')) {
+        setError(
+          'Límite temporal de correos alcanzado (Supabase permite 2/hora en modo prueba). Espera un momento e intenta de nuevo.'
+        );
+      } else {
+        setError(
+          'No pudimos enviar el enlace a ese correo. Revisa la dirección e intenta de nuevo.'
+        );
+      }
+    } finally {
+      setIsSubmitting(false);
+    }
   }
 
   return (
@@ -132,8 +155,9 @@ export default function WelcomeAuthScreen({
         <div className="flex flex-col gap-2.5">
           <button
             type="button"
+            disabled={isSubmitting}
             onClick={onContinueGoogle}
-            className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-emerald-soccer px-5 py-3.5 text-sm font-extrabold text-ink shadow-soft transition active:scale-[0.98]"
+            className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-emerald-soccer px-5 py-3.5 text-sm font-extrabold text-ink shadow-soft transition active:scale-[0.98] disabled:opacity-60"
           >
             <svg className="h-5 w-5 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
               <path
@@ -146,8 +170,9 @@ export default function WelcomeAuthScreen({
 
           <button
             type="button"
+            disabled={isSubmitting}
             onClick={onContinueApple}
-            className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-ink px-5 py-3.5 text-sm font-extrabold text-white shadow-soft transition active:scale-[0.98]"
+            className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-ink px-5 py-3.5 text-sm font-extrabold text-white shadow-soft transition active:scale-[0.98] disabled:opacity-60"
           >
             <svg
               className="h-5 w-5 shrink-0"
@@ -162,13 +187,15 @@ export default function WelcomeAuthScreen({
 
           <button
             type="button"
+            disabled={isSubmitting}
             onClick={() => {
+              if (magicLinkSentTo) return;
               setShowEmailForm((prev) => !prev);
               setError('');
             }}
-            aria-expanded={showEmailForm}
-            className={`inline-flex w-full items-center justify-center gap-2 rounded-full border px-5 py-3 text-xs font-bold shadow-soft transition active:scale-[0.98] ${
-              showEmailForm
+            aria-expanded={showEmailForm || Boolean(magicLinkSentTo)}
+            className={`inline-flex w-full items-center justify-center gap-2 rounded-full border px-5 py-3 text-xs font-bold shadow-soft transition active:scale-[0.98] disabled:opacity-60 ${
+              showEmailForm || magicLinkSentTo
                 ? 'border-ink bg-surface-container text-ink'
                 : 'border-outline-soft bg-surface text-ink hover:bg-surface-container'
             }`}
@@ -178,56 +205,86 @@ export default function WelcomeAuthScreen({
           </button>
         </div>
 
-        {showEmailForm && (
-          <form
-            onSubmit={handleEmailSubmit}
-            className="space-y-3 rounded-card border border-outline-soft bg-surface p-3.5 shadow-soft"
-          >
-            <div>
-              <label
-                htmlFor="welcome-email-input"
-                className="block font-display text-xs font-bold text-ink"
-              >
-                Tu correo electrónico
-              </label>
-              <input
-                id="welcome-email-input"
-                type="email"
-                autoFocus
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="tucorreo@ejemplo.com"
-                className="mt-1.5 w-full rounded-card border border-outline-soft bg-surface-subtle px-3.5 py-2.5 text-sm font-medium text-ink outline-none placeholder:text-ink-muted focus:border-ink"
-              />
-              <p className="mt-1 text-[11px] leading-snug text-ink-muted">
-                En pruebas locales pasarás directo a configurar tu perfil; en
-                Supabase enviaremos tu enlace mágico.
-              </p>
-            </div>
-
-            {error && (
-              <p className="rounded-xl bg-red-50 px-3 py-2 text-xs font-bold text-red-700">
-                {error}
-              </p>
-            )}
-
-            <button
-              type="submit"
-              className="inline-flex w-full items-center justify-center gap-1.5 rounded-full bg-ink py-2.5 text-xs font-extrabold text-white transition active:scale-[0.98]"
-            >
-              Continuar
-              <span className="material-symbols-outlined text-[16px]">
-                arrow_forward
+        {magicLinkSentTo ? (
+          <div className="space-y-3 rounded-card border border-emerald-soccer/40 bg-emerald-tint p-4 shadow-soft">
+            <div className="flex items-start gap-2.5">
+              <span className="material-symbols-outlined filled mt-0.5 text-[22px] text-emerald-soccer">
+                mark_email_read
               </span>
+              <div className="space-y-1">
+                <h2 className="font-display text-sm font-extrabold text-emerald-deep">
+                  ¡Revisa tu correo!
+                </h2>
+                <p className="text-xs font-medium leading-relaxed text-emerald-deep/90">
+                  Enviamos un enlace de acceso a{' '}
+                  <span className="font-extrabold">{magicLinkSentTo}</span>.
+                  Ábrelo en este mismo navegador para entrar directo.
+                </p>
+                <p className="text-[11px] text-emerald-deep/80">
+                  Si no aparece en un minuto, revisa tu carpeta de spam o
+                  promociones.
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setMagicLinkSentTo('');
+                setError('');
+                setShowEmailForm(true);
+              }}
+              className="inline-flex w-full items-center justify-center rounded-full border border-emerald-deep/20 bg-surface py-2.5 text-xs font-bold text-ink transition active:scale-[0.98]"
+            >
+              Usar otro correo
             </button>
-          </form>
-        )}
+          </div>
+        ) : (
+          showEmailForm && (
+            <form
+              onSubmit={handleEmailSubmit}
+              className="space-y-3 rounded-card border border-outline-soft bg-surface p-3.5 shadow-soft"
+            >
+              <div>
+                <label
+                  htmlFor="welcome-email-input"
+                  className="block font-display text-xs font-bold text-ink"
+                >
+                  Correo electrónico
+                </label>
+                <input
+                  id="welcome-email-input"
+                  type="email"
+                  autoFocus
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="tucorreo@ejemplo.com"
+                  className="mt-1.5 w-full rounded-card border border-outline-soft bg-surface-subtle px-3.5 py-2.5 text-sm font-medium text-ink outline-none placeholder:text-ink-muted focus:border-ink"
+                />
+                <p className="mt-1 text-[11px] leading-snug text-ink-muted">
+                  Te enviaremos un enlace mágico de un solo toque. No necesitas
+                  recordar contraseña.
+                </p>
+              </div>
 
-        <p className="text-center text-[11px] text-ink-muted">
-          Demo local: <span className="font-bold text-ink">Google</span> entra como{' '}
-          <span className="font-bold text-ink">Mateo (Dueño)</span> •{' '}
-          <span className="font-bold text-ink">Apple/Correo</span> crea perfil nuevo.
-        </p>
+              {error && (
+                <p className="rounded-xl bg-red-50 px-3 py-2 text-xs font-bold text-red-700">
+                  {error}
+                </p>
+              )}
+
+              <button
+                type="submit"
+                disabled={isSubmitting}
+                className="inline-flex w-full items-center justify-center gap-1.5 rounded-full bg-ink py-2.5 text-xs font-extrabold text-white transition active:scale-[0.98] disabled:opacity-60"
+              >
+                {isSubmitting ? 'Enviando enlace...' : 'Enviar enlace mágico'}
+                <span className="material-symbols-outlined text-[16px]">
+                  arrow_forward
+                </span>
+              </button>
+            </form>
+          )
+        )}
 
         {/* Separador */}
         <div className="flex items-center gap-3" aria-hidden="true">
