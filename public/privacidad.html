@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Aviso de Privacidad — RetaViva</title>
+    <style>
+      :root {
+        --bg: #f8fafc;
+        --card: #ffffff;
+        --ink: #0f172a;
+        --muted: #475569;
+        --border: #e2e8f0;
+        --accent: #10b981;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+        background: var(--bg);
+        color: var(--ink);
+        line-height: 1.6;
+        padding: 24px 16px 48px;
+      }
+      main {
+        max-width: 720px;
+        margin: 0 auto;
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 16px;
+        padding: 28px 24px;
+        box-shadow: 0 2px 10px rgba(15, 23, 42, 0.06);
+      }
+      .back {
+        display: inline-block;
+        margin-bottom: 16px;
+        color: var(--ink);
+        font-weight: 700;
+        font-size: 13px;
+        text-decoration: none;
+        padding: 6px 12px;
+        border-radius: 999px;
+        background: #f1f5f9;
+      }
+      h1 { margin: 0 0 6px; font-size: 26px; }
+      .meta { margin: 0 0 22px; color: var(--muted); font-size: 13px; }
+      h2 {
+        margin: 22px 0 8px;
+        font-size: 16px;
+        border-left: 4px solid var(--accent);
+        padding-left: 10px;
+      }
+      p, li { font-size: 14px; color: var(--muted); }
+      ul { padding-left: 20px; margin: 6px 0; }
+      strong { color: var(--ink); }
+      a.mail { color: #047857; font-weight: 600; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <a class="back" href="./">← Volver a RetaViva</a>
+      <h1>Aviso de Privacidad</h1>
+      <p class="meta">RetaViva • Última actualización: diciembre de 2026</p>
+
+      <p>
+        En <strong>RetaViva</strong> protegemos tu información personal y la usamos
+        únicamente para operar el mapa comunitario de canchas, las listas de retas,
+        la red de amigos y la verificación presencial de asistencia.
+      </p>
+
+      <h2>1. Datos que recopilamos</h2>
+      <ul>
+        <li><strong>Cuenta y acceso:</strong> correo electrónico y datos básicos de autenticación proporcionados por Google u otro método de acceso que elijas.</li>
+        <li><strong>Perfil deportivo:</strong> nombre o apodo visible, @usuario, iniciales, equipo opcional y tu preferencia de visibilidad en listas de retas.</li>
+        <li><strong>Ubicación (GPS):</strong> se consulta únicamente cuando tú lo solicitas en pantalla (para calcular cercanía a canchas, proponer un pin nuevo o validar un check-in presencial). No rastreamos tu ubicación en segundo plano.</li>
+        <li><strong>Contenido comunitario:</strong> notas de retas, estados en vivo de canchas, reportes de moderación y fotos de canchas que decidas subir voluntariamente.</li>
+      </ul>
+
+      <h2>2. Cómo usamos y compartimos tus datos</h2>
+      <ul>
+        <li>El <strong>conteo numérico</strong> de jugadores en una reta es público para facilitar la organización.</li>
+        <li>Tu <strong>nombre/apodo y equipo</strong> solo se muestran a usuarios registrados en las retas donde participas, y puedes ocultar tu perfil en cualquier momento desde el interruptor de privacidad en tu <strong>Pasaporte</strong>.</li>
+        <li>No vendemos ni rentamos tus datos personales a terceros.</li>
+        <li>La base de datos, autenticación y almacenamiento de imágenes operan mediante <strong>Supabase</strong> como proveedor de infraestructura.</li>
+      </ul>
+
+      <h2>3. Eliminación de cuenta y derechos</h2>
+      <p>
+        Puedes cerrar sesión, cambiar tu privacidad o <strong>eliminar permanentemente tu cuenta y datos asociados</strong> desde la app en
+        <strong>Pasaporte → Cuenta y privacidad → Eliminar mi cuenta y datos</strong>.
+        Para solicitudes adicionales o dudas sobre tus datos, escribe a
+        <a class="mail" href="mailto:TU-CORREO@EJEMPLO.COM">TU-CORREO@EJEMPLO.COM</a>.
+      </p>
+
+      <h2>4. Cambios a este aviso</h2>
+      <p>
+        Cualquier actualización relevante se publicará en esta misma dirección con su nueva fecha de revisión.
+      </p>
+    </main>
+  </body>
+</html>
