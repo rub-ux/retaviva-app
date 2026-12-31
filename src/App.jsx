@@ -846,6 +846,15 @@ export default function App() {
     }
   }
 
+  async function handleUpdateProfile(updates) {
+  if (!authUserId) throw new Error('Inicia sesión para editar tu perfil');
+  const updated = await updateMyProfile(authUserId, updates);
+  setCurrentUser(updated);
+  await loadPublicData({ silent: true });
+  setToastMsg('Perfil actualizado');
+  return updated;
+}
+
   async function handleCheckIn(courtId, sessionId, lat, lng) {
     if (!currentUser || !authUserId) {
       return {
@@ -1475,12 +1484,13 @@ export default function App() {
       {activeTab === 'pasaporte' &&
         (currentUser ? (
           <PassportScreen
+            onUpdateProfile={handleUpdateProfile}
             currentUser={currentUser}
             courts={visibleCourts.filter((c) => getCourtReviewStatus(c) === 'approved')}
             wantToPlayToday={wantToPlayToday}
             friendsCount={friends.length}
             pendingRequestsCount={friendRequests.length}
-            adminBadgeCount={adminBadgeCount}
+            pendingAdminCount={adminBadgeCount}
             onToggleWantToPlay={handleToggleWantToPlay}
             onTogglePrivacy={handleTogglePrivacy}
             onOpenCourtDetail={setDetailCourtId}

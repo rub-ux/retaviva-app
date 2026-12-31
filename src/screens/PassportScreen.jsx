@@ -1,9 +1,20 @@
 import { useState } from 'react';
+
 const ROLE_LABELS = {
   owner: 'Dueño',
   admin: 'Admin',
   user: 'Usuario',
 };
+
+function getInitials(name) {
+  const parts = String(name || '')
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+  if (parts.length === 0) return 'RV';
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+}
 
 export default function PassportScreen({
   currentUser,
@@ -21,8 +32,18 @@ export default function PassportScreen({
   onGoToMap,
   onSignOut = null,
   onDeleteAccount = null,
+  onUpdateProfile = null,
 }) {
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
+
+  const [editProfileOpen, setEditProfileOpen] = useState(false);
+  const [editName, setEditName] = useState('');
+  const [editInitials, setEditInitials] = useState('');
+  const [initialsEdited, setInitialsEdited] = useState(false);
+  const [editTeam, setEditTeam] = useState('');
+  const [editPublicProfile, setEditPublicProfile] = useState(true);
+  const [editError, setEditError] = useState('');
+  const [isSavingProfile, setIsSavingProfile] = useState(false);
 
   const canAccessAdmin =
     currentUser.role === 'owner' || currentUser.role === 'admin';
@@ -61,6 +82,67 @@ export default function PassportScreen({
       unlocked: totalCourts > 0 && discoveredCount === totalCourts,
     },
   ];
+
+  function openEditProfile() {
+    const autoInitials = getInitials(currentUser.name || '');
+    const storedInitials = (currentUser.initials || '').trim().toUpperCase();
+
+    setEditName(currentUser.name || '');
+    setEditInitials(storedInitials || autoInitials);
+    setInitialsEdited(Boolean(storedInitials && storedInitials !== autoInitials));
+    setEditTeam(
+      currentUser.team && currentUser.team !== 'Sin equipo'
+        ? currentUser.team
+        : ''
+    );
+    setEditPublicProfile(Boolean(currentUser.publicProfileInRetas));
+    setEditError('');
+    setEditProfileOpen(true);
+  }
+
+  function closeEditProfile() {
+    if (isSavingProfile) return;
+    setEditProfileOpen(false);
+    setEditError('');
+  }
+
+  async function handleSaveProfile(e) {
+    e.preventDefault();
+    if (!onUpdateProfile || isSavingProfile) return;
+
+    const cleanName = editName.trim().slice(0, 80);
+    if (cleanName.length < 2) {
+      setEditError('Escribe un nombre o apodo visible (mínimo 2 letras).');
+      return;
+    }
+
+    const cleanInitials =
+      editInitials.replace(/\s+/g, '').toUpperCase().slice(0, 3) ||
+      getInitials(cleanName);
+
+    setEditError('');
+    setIsSavingProfile(true);
+    try {
+      await onUpdateProfile({
+        name: cleanName,
+        initials: cleanInitials,
+        team: editTeam.trim().slice(0, 60),
+        publicProfileInRetas: editPublicProfile,
+      });
+      setEditProfileOpen(false);
+    } catch (err) {
+      console.error('Error guardando perfil:', err);
+      setEditError(
+        err?.message || 'No pudimos guardar tus cambios. Intenta de nuevo.'
+      );
+    } finally {
+      setIsSavingProfile(false);
+    }
+  }
+
+  const previewInitials =
+    editInitials.replace(/\s+/g, '').toUpperCase().slice(0, 3) ||
+    getInitials(editName);
 
   return (
     <div className="h-full overflow-y-auto bg-surface-subtle p-5 pb-24">
@@ -103,10 +185,21 @@ export default function PassportScreen({
               <span className="material-symbols-outlined text-[15px] text-emerald-soccer">
                 shield
               </span>
-              {currentUser.team}
+              {currentUser.team || 'Sin equipo'}
             </span>
           </p>
         </div>
+        {onUpdateProfile && (
+          <button
+            type="button"
+            onClick={openEditProfile}
+            aria-label="Editar perfil"
+            className="inline-flex shrink-0 items-center gap-1 rounded-full border border-outline-soft bg-surface px-3 py-1.5 text-xs font-bold text-ink shadow-soft transition hover:bg-surface-container active:scale-95"
+          >
+            <span className="material-symbols-outlined text-[15px]">edit</span>
+            Editar
+          </button>
+        )}
       </div>
 
       {/* Acceso destacado a Panel de Administración (solo Dueño o Admin) */}
@@ -342,7 +435,11 @@ export default function PassportScreen({
                     : 'bg-surface-container text-ink-muted'
                 }`}
               >
-                <span className={`material-symbols-outlined text-[19px] ${badge.unlocked ? 'filled' : ''}`}>
+                <span
+                  className={`material-symbols-outlined text-[19px] ${
+                    badge.unlocked ? 'filled' : ''
+                  }`}
+                >
                   {badge.unlocked ? badge.icon : 'lock'}
                 </span>
               </div>
@@ -445,7 +542,10 @@ export default function PassportScreen({
 
       {/* Cuenta y privacidad (Google Play / App Store) */}
       {(onSignOut || onDeleteAccount) && (
-        <section className="mt-6 space-y-2" aria-labelledby="heading-cuenta-privacidad">
+        <section
+          className="mt-6 space-y-2"
+          aria-labelledby="heading-cuenta-privacidad"
+        >
           <h2
             id="heading-cuenta-privacidad"
             className="px-1 font-display text-xs font-bold text-ink-muted"
@@ -493,6 +593,167 @@ export default function PassportScreen({
         </section>
       )}
 
+      {/* Modal: Editar perfil */}
+      {editProfileOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="heading-editar-perfil"
+          onClick={closeEditProfile}
+          className="absolute inset-0 z-[65] flex items-center justify-center bg-ink/55 p-5 backdrop-blur-sm"
+        >
+          <form
+            onSubmit={handleSaveProfile}
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-[340px] space-y-4 rounded-card border border-outline-soft bg-surface p-5 shadow-float"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <h2
+                id="heading-editar-perfil"
+                className="font-display text-base font-extrabold text-ink"
+              >
+                Editar perfil
+              </h2>
+              <button
+                type="button"
+                onClick={closeEditProfile}
+                disabled={isSavingProfile}
+                aria-label="Cerrar edición"
+                className="flex h-8 w-8 items-center justify-center rounded-full text-ink-muted transition hover:bg-surface-container hover:text-ink disabled:opacity-50"
+              >
+                <span className="material-symbols-outlined text-[20px]">
+                  close
+                </span>
+              </button>
+            </div>
+
+            {/* Vista previa */}
+            <div className="flex items-center gap-3 rounded-xl border border-outline-soft bg-surface-subtle p-3">
+              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-ink font-display text-base font-extrabold text-emerald-soccer">
+                {previewInitials}
+              </div>
+              <div className="min-w-0">
+                <p className="truncate font-display text-sm font-bold text-ink">
+                  {editName.trim() || 'Tu nombre'}
+                </p>
+                <p className="truncate text-[11px] font-semibold text-ink-muted">
+                  <span className="font-mono text-ink">{currentUser.handle}</span>
+                  {' • '}
+                  {editTeam.trim() || 'Sin equipo'}
+                </p>
+              </div>
+            </div>
+
+            <div className="space-y-3">
+              <label className="block">
+                <span className="text-xs font-bold text-ink">
+                  Nombre o apodo visible
+                </span>
+                <input
+                  type="text"
+                  value={editName}
+                  maxLength={80}
+                  onChange={(e) => {
+                    const nextName = e.target.value;
+                    setEditName(nextName);
+                    if (!initialsEdited) {
+                      setEditInitials(getInitials(nextName));
+                    }
+                    if (editError) setEditError('');
+                  }}
+                  placeholder="Ej. Axel Ramírez"
+                  className="mt-1 w-full rounded-xl border border-outline-soft bg-surface-subtle px-3 py-2 text-sm font-medium text-ink outline-none transition focus:border-emerald-soccer"
+                />
+              </label>
+
+              <div className="grid grid-cols-3 gap-2.5">
+                <label className="col-span-1 block">
+                  <span className="text-xs font-bold text-ink">Iniciales</span>
+                  <input
+                    type="text"
+                    value={editInitials}
+                    maxLength={3}
+                    onChange={(e) => {
+                      const val = e.target.value
+                        .replace(/\s+/g, '')
+                        .toUpperCase()
+                        .slice(0, 3);
+                      setEditInitials(val);
+                      setInitialsEdited(val.length > 0);
+                    }}
+                    placeholder={getInitials(editName)}
+                    className="mt-1 w-full rounded-xl border border-outline-soft bg-surface-subtle px-2.5 py-2 text-center font-mono text-sm font-bold uppercase text-ink outline-none transition focus:border-emerald-soccer"
+                  />
+                </label>
+
+                <label className="col-span-2 block">
+                  <span className="text-xs font-bold text-ink">
+                    Equipo (opcional)
+                  </span>
+                  <input
+                    type="text"
+                    value={editTeam}
+                    maxLength={60}
+                    onChange={(e) => setEditTeam(e.target.value)}
+                    placeholder="Ej. Skywolves"
+                    className="mt-1 w-full rounded-xl border border-outline-soft bg-surface-subtle px-3 py-2 text-sm font-medium text-ink outline-none transition focus:border-emerald-soccer"
+                  />
+                </label>
+              </div>
+
+              <div className="flex items-center justify-between gap-3 rounded-xl border border-outline-soft bg-surface-subtle px-3 py-2.5">
+                <div className="min-w-0">
+                  <p className="text-xs font-bold text-ink">
+                    Visible en listas de retas
+                  </p>
+                  <p className="text-[10px] leading-snug text-ink-muted">
+                    Tu @usuario ({currentUser.handle}) es fijo por ahora.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setEditPublicProfile((prev) => !prev)}
+                  aria-label="Cambiar visibilidad de perfil en retas"
+                  className={`relative h-6 w-11 shrink-0 rounded-full transition ${
+                    editPublicProfile ? 'bg-emerald-soccer' : 'bg-slate-300'
+                  }`}
+                >
+                  <span
+                    className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition ${
+                      editPublicProfile ? 'left-[22px]' : 'left-0.5'
+                    }`}
+                  />
+                </button>
+              </div>
+            </div>
+
+            {editError && (
+              <p className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-[11px] font-semibold text-red-700">
+                {editError}
+              </p>
+            )}
+
+            <div className="flex flex-col gap-2 pt-1">
+              <button
+                type="submit"
+                disabled={isSavingProfile}
+                className="w-full rounded-full bg-emerald-soccer py-2.5 text-xs font-extrabold text-ink transition active:scale-95 disabled:opacity-60"
+              >
+                {isSavingProfile ? 'Guardando...' : 'Guardar cambios'}
+              </button>
+              <button
+                type="button"
+                onClick={closeEditProfile}
+                disabled={isSavingProfile}
+                className="w-full rounded-full border border-outline-soft bg-surface py-2.5 text-xs font-bold text-ink transition hover:bg-surface-container disabled:opacity-60"
+              >
+                Cancelar
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
       {/* Modal de confirmación para eliminar cuenta */}
       {confirmDeleteOpen && (
         <div
@@ -515,7 +776,7 @@ export default function PassportScreen({
             </h2>
             <p className="text-xs leading-relaxed text-ink-muted">
               Se borrará tu perfil, tus lugares apartados y tus datos asociados.
-              En pruebas locales, recargar la página restaura los datos de ejemplo.
+              Esta acción es permanente y no se puede deshacer.
             </p>
             <div className="flex flex-col gap-2 pt-1">
               <button
