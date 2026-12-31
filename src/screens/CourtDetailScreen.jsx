@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { CHECK_IN_RADIUS_METERS } from '../utils/geo.js';
+import ShareCardModal from '../components/ShareCardModal.jsx';
 import {
   getAttributeIcon,
   getStatusMeta,
@@ -37,17 +38,10 @@ export default function CourtDetailScreen({
   onRequireAuth,
   onTestAsGuest,
 }) {
-  const [shareMsg, setShareMsg] = useState('');
+  const [isShareOpen, setIsShareOpen] = useState(false);
   const [isLocating, setIsLocating] = useState(false);
   const [isUpdatingAttendance, setIsUpdatingAttendance] = useState(false);
   const [geoFeedback, setGeoFeedback] = useState(null);
-  const shareTimerRef = useRef(null);
-
-  useEffect(() => {
-    return () => {
-      if (shareTimerRef.current) clearTimeout(shareTimerRef.current);
-    };
-  }, []);
 
   const isGuest = !currentUser;
   const canModerate =
@@ -71,6 +65,14 @@ export default function CourtDetailScreen({
       : 0;
   const attributes = Array.isArray(court.attributes) ? court.attributes : [];
 
+  const invParam = currentUser
+    ? `&inv=${encodeURIComponent(getShortName(currentUser.name))}`
+    : '';
+  const baseUrl = `${window.location.origin}${import.meta.env.BASE_URL}`;
+  const inviteUrl = session
+    ? `${baseUrl}?reta=${encodeURIComponent(session.id)}${invParam}`
+    : baseUrl;
+
   function handleReportClick() {
     if (isGuest) {
       onRequireAuth?.(session?.id || null);
@@ -83,31 +85,8 @@ export default function CourtDetailScreen({
     }
   }
 
-  async function handleShare() {
-    const countText = session
-      ? ` (${attendeeCount}/${session.maxPlayers} confirmados)`
-      : '';
-    const invParam = currentUser
-      ? `&inv=${encodeURIComponent(getShortName(currentUser.name))}`
-      : '';
-    const inviteUrl = session
-      ? `${window.location.origin}/?reta=${encodeURIComponent(session.id)}${invParam}`
-      : window.location.origin;
-    const text = `Reta en ${court.name}${countText} — RetaViva ${inviteUrl}`;
-
-    if (navigator.clipboard?.writeText) {
-      try {
-        await navigator.clipboard.writeText(text);
-        setShareMsg('Enlace copiado para WhatsApp');
-      } catch {
-        setShareMsg('No se pudo copiar automáticamente');
-      }
-    } else {
-      setShareMsg('No se pudo copiar en este navegador');
-    }
-
-    if (shareTimerRef.current) clearTimeout(shareTimerRef.current);
-    shareTimerRef.current = setTimeout(() => setShareMsg(''), 2500);
+  function handleShare() {
+    setIsShareOpen(true);
   }
 
   async function handleAttendanceClick() {
@@ -310,12 +289,6 @@ export default function CourtDetailScreen({
             {isBoth ? 'stadium' : isBasket ? 'sports_basketball' : 'sports_soccer'}
           </span>
         </div>
-
-        {shareMsg && (
-          <div className="relative z-10 mt-3 rounded-full bg-ink/75 px-3 py-1.5 text-center text-xs font-semibold text-white">
-            {shareMsg}
-          </div>
-        )}
       </div>
 
       {/* Contenido desplazable */}
@@ -443,11 +416,23 @@ export default function CourtDetailScreen({
             </div>
 
             {isCheckedIn ? (
-              <div className="mt-3 flex items-center gap-2 rounded-xl bg-emerald-tint px-3.5 py-2.5 text-xs font-bold text-emerald-deep">
-                <span className="material-symbols-outlined filled text-[18px]">
-                  check_circle
-                </span>
-                ¡Check-in verificado! Sello guardado en tu Pasaporte.
+              <div className="mt-3 space-y-2.5">
+                <div className="flex items-center gap-2 rounded-xl bg-emerald-tint px-3.5 py-2.5 text-xs font-bold text-emerald-deep">
+                  <span className="material-symbols-outlined filled text-[18px]">
+                    check_circle
+                  </span>
+                  ¡Check-in verificado! Sello guardado en tu Pasaporte.
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setIsShareOpen(true)}
+                  className="flex w-full items-center justify-center gap-1.5 rounded-full bg-ink py-2.5 text-xs font-bold text-white transition active:scale-[0.98]"
+                >
+                  <span className="material-symbols-outlined text-[16px]">
+                    ios_share
+                  </span>
+                  Compartir sello (9:16)
+                </button>
               </div>
             ) : (
               <>
@@ -725,6 +710,16 @@ export default function CourtDetailScreen({
           )}
         </div>
       )}
+
+      <ShareCardModal
+        isOpen={isShareOpen}
+        court={court}
+        session={session}
+        currentUser={currentUser}
+        isCheckedIn={isCheckedIn}
+        inviteUrl={inviteUrl}
+        onClose={() => setIsShareOpen(false)}
+      />
     </div>
   );
 }
