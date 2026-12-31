@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { CHECK_IN_RADIUS_METERS } from '../utils/geo.js';
 import ShareCardModal from '../components/ShareCardModal.jsx';
+import PlayerAvatar from '../components/PlayerAvatar.jsx';
 import {
   getAttributeIcon,
   getStatusMeta,
@@ -569,25 +570,23 @@ export default function CourtDetailScreen({
 
                     return (
                       <li key={person.id} className="flex items-center gap-3 py-2.5">
-                        <div
-                          className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full font-display text-xs font-extrabold ${
-                            isMe
-                              ? 'bg-ink text-white'
-                              : isHiddenOther
-                              ? 'bg-surface-container text-ink-muted'
-                              : isBasket
-                              ? 'bg-orange-tint text-orange-deep'
-                              : 'bg-emerald-tint text-emerald-deep'
-                          }`}
-                        >
-                          {isHidden ? (
+                        {isHidden ? (
+                          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-surface-container text-ink-muted">
                             <span className="material-symbols-outlined text-[18px]">
                               visibility_off
                             </span>
-                          ) : (
-                            person.initials
-                          )}
-                        </div>
+                          </div>
+                        ) : (
+                          <PlayerAvatar
+                            config={
+                              isMe
+                                ? currentUser.avatarConfig
+                                : person.avatarConfig
+                            }
+                            size={36}
+                            label={isMe ? currentUser.name : person.name}
+                          />
+                        )}
 
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center gap-1.5">

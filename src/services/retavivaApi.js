@@ -174,6 +174,8 @@ export function mapProfileRow(row) {
     onboardingCompleted: Boolean(row.onboarding_completed),
     verifiedCheckIns: row.verified_check_ins ?? 0,
     matchesPlayed: row.matches_played ?? 0,
+    pointsBalance: Number(row.points_balance ?? 0),
+    avatarConfig: row.avatar_config || null,
   };
 }
 
@@ -392,7 +394,22 @@ export async function fetchSessionRoster(sessionId) {
   });
   if (error) throw error;
 
-  return (data || []).map((row, idx) => ({
+  const rows = data || [];
+  const publicIds = rows
+    .filter((r) => !r.is_private && r.user_id)
+    .map((r) => r.user_id);
+
+  let avatarMap = new Map();
+  if (publicIds.length > 0) {
+    const { data: avatarRows } = await supabase.rpc('get_public_avatar_configs', {
+      p_user_ids: publicIds,
+    });
+    avatarMap = new Map(
+      (avatarRows || []).map((a) => [a.user_id, a.avatar_config])
+    );
+  }
+
+  return rows.map((row, idx) => ({
     id: row.user_id || `private-${sessionId}-${idx}`,
     name: row.display_name,
     handle: row.handle || null,
@@ -401,6 +418,7 @@ export async function fetchSessionRoster(sessionId) {
     verifiedCheckIns: row.verified_check_ins ?? 0,
     checkedIn: Boolean(row.checked_in),
     isPrivate: Boolean(row.is_private),
+    avatarConfig: !row.is_private ? avatarMap.get(row.user_id) || null : null,
   }));
 }
 
@@ -752,7 +770,82 @@ export async function adminToggleSuspendUser(targetUserId, suspend) {
 // ---------------------------------------------------------------------------
 // REALTIME (CAMBIOS EN VIVO)
 // ---------------------------------------------------------------------------
+// ---------------------------------------------------------------------------
+// AVATARES SVG Y TIENDA DE PUNTOS
+// ---------------------------------------------------------------------------
 
+export async function fetchAvatarShopData(userId) {
+  const [itemsRes, ownedRes, profileRes] = await Promise.all([
+    supabase
+      .from('avatar_items')
+      .select('*')
+      .eq('is_active', true)
+      .order('sort_order', { ascending: true }),
+    supabase
+      .from('user_avatar_items')
+      .select('item_id')
+      .eq('user_id', userId),
+    supabase
+      .from('profiles')
+      .select('points_balance, avatar_config')
+      .eq('id', userId)
+      .single(),
+  ]);
+
+  if (itemsRes.error) throw itemsRes.error;
+  if (ownedRes.error) throw ownedRes.error;
+  if (profileRes.error) throw profileRes.error;
+
+  return {
+    items: (itemsRes.data || []).map((row) => ({
+      id: row.id,
+      category: row.category,
+      name: row.name,
+      price: Number(row.price ?? 0),
+      isDefault: Boolean(row.is_default),
+      unlockBadge: row.unlock_badge || null,
+      style: row.style || {},
+      sortOrder: row.sort_order ?? 0,
+    })),
+    ownedIds: (ownedRes.data || []).map((r) => r.item_id),
+    pointsBalance: Number(profileRes.data?.points_balance ?? 0),
+    avatarConfig: profileRes.data?.avatar_config || null,
+  };
+}
+
+export async function purchaseAvatarItem(itemId) {
+  const { data, error } = await supabase.rpc('purchase_avatar_item', {
+    p_item_id: itemId,
+  });
+  if (error) throw error;
+  return data;
+}
+
+export async function equipAvatarConfig(config) {
+  const { data, error } = await supabase.rpc('equip_avatar_config', {
+    p_config: config,
+  });
+  if (error) throw error;
+  return data;
+}
+
+export async function fetchPointTransactions(userId, limit = 30) {
+  const { data, error } = await supabase
+    .from('point_transactions')
+    .select('id, amount, reason, description, created_at')
+    .eq('user_id', userId)
+    .order('created_at', { ascending: false })
+    .limit(limit);
+
+  if (error) throw error;
+  return (data || []).map((row) => ({
+    id: row.id,
+    amount: Number(row.amount ?? 0),
+    reason: row.reason,
+    description: row.description || '',
+    createdAt: row.created_at,
+  }));
+}
 export function subscribeToRetavivaChanges(onChange) {
   const channel = supabase
     .channel('retaviva-live')
@@ -765,4 +858,8 @@ export function subscribeToRetavivaChanges(onChange) {
   return () => {
     supabase.removeChannel(channel);
   };
+
+
+
+  
 }

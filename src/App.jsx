@@ -49,11 +49,11 @@ import FriendsScreen from './screens/FriendsScreen.jsx';
 import InviteJoinScreen from './screens/InviteJoinScreen.jsx';
 import WelcomeAuthScreen from './screens/WelcomeAuthScreen.jsx';
 import AdminPanelScreen from './screens/AdminPanelScreen.jsx';
+import AvatarShopScreen from './screens/AvatarShopScreen.jsx';
 
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const PENDING_SESSION_KEY = 'retaviva_pending_session';
-
 const FILTER_CHIPS = [
   { id: 'todos', label: 'Todos', icon: 'explore' },
   { id: 'futbol', label: 'Fútbol', icon: 'sports_soccer' },
@@ -98,6 +98,7 @@ export default function App() {
   const [isFriendsOpen, setIsFriendsOpen] = useState(false);
   const [friendsSessionId, setFriendsSessionId] = useState(null);
   const [isAdminOpen, setIsAdminOpen] = useState(false);
+  const [isAvatarShopOpen, setIsAvatarShopOpen] = useState(false);
   const [reportTargetCourt, setReportTargetCourt] = useState(null);
 
   const [inviteContext, setInviteContext] = useState(null);
@@ -138,6 +139,7 @@ export default function App() {
     setCreateCourtId(null);
     setIsAddCourtOpen(false);
     setIsAdminOpen(false);
+    setIsAvatarShopOpen(false);
     setReportTargetCourt(null);
     setInviteContext(null);
     setIsAuthModalOpen(false);
@@ -847,13 +849,32 @@ export default function App() {
   }
 
   async function handleUpdateProfile(updates) {
-  if (!authUserId) throw new Error('Inicia sesión para editar tu perfil');
-  const updated = await updateMyProfile(authUserId, updates);
-  setCurrentUser(updated);
-  await loadPublicData({ silent: true });
-  setToastMsg('Perfil actualizado');
-  return updated;
-}
+    if (!authUserId) throw new Error('Inicia sesión para editar tu perfil');
+    const updated = await updateMyProfile(authUserId, updates);
+    setCurrentUser(updated);
+    await loadPublicData({ silent: true });
+    setToastMsg('Perfil actualizado');
+    return updated;
+  }
+
+  function handleAvatarProfileUpdated(partial) {
+    setCurrentUser((prev) => (prev ? { ...prev, ...partial } : prev));
+
+    const openSessionId = activeDetailSessionIdRef.current;
+    if (partial?.avatarConfig && openSessionId && UUID_RE.test(openSessionId)) {
+      fetchSessionRoster(openSessionId)
+        .then((roster) => {
+          setSessions((prev) =>
+            prev.map((s) =>
+              s.id === openSessionId
+                ? { ...s, attendees: roster, attendeeCount: roster.length }
+                : s
+            )
+          );
+        })
+        .catch((err) => console.error('Error refrescando avatares:', err));
+    }
+  }
 
   async function handleCheckIn(courtId, sessionId, lat, lng) {
     if (!currentUser || !authUserId) {
@@ -872,6 +893,8 @@ export default function App() {
       };
     }
 
+    const prevBalance = Number(currentUser.pointsBalance ?? 0);
+
     try {
       const data = await checkInGps(sessionId, lat, lng);
       const alreadyCheckedIn = Boolean(
@@ -888,7 +911,13 @@ export default function App() {
         loadPublicData({ silent: true }),
         refreshSessionRoster(sessionId),
       ]);
-      if (updatedProfile) setCurrentUser(updatedProfile);
+      if (updatedProfile) {
+        setCurrentUser(updatedProfile);
+        const gained = Number(updatedProfile.pointsBalance ?? 0) - prevBalance;
+        if (!alreadyCheckedIn && gained > 0) {
+          setToastMsg(`¡Check-in verificado! +${gained} pts`);
+        }
+      }
 
       return { alreadyCheckedIn, isNewCourt, distanceMeters };
     } catch (err) {
@@ -1496,6 +1525,7 @@ export default function App() {
             onOpenCourtDetail={setDetailCourtId}
             onOpenFriends={() => handleOpenFriends(null)}
             onOpenAdmin={() => setIsAdminOpen(true)}
+            onOpenAvatarShop={() => setIsAvatarShopOpen(true)}
             onGoToMap={() => setActiveTab('mapa')}
             onSignOut={handleSignOut}
             onDeleteAccount={handleDeleteAccount}
@@ -1605,6 +1635,16 @@ export default function App() {
           onResolveCourtReports={handleResolveCourtReports}
           onChangeUserRole={handleChangeUserRole}
           onToggleSuspendUser={handleToggleSuspendUser}
+        />
+      )}
+
+      {/* AVATAR Y TIENDA */}
+      {isAvatarShopOpen && currentUser && (
+        <AvatarShopScreen
+          isOpen={isAvatarShopOpen}
+          currentUser={currentUser}
+          onClose={() => setIsAvatarShopOpen(false)}
+          onProfileUpdated={handleAvatarProfileUpdated}
         />
       )}
 

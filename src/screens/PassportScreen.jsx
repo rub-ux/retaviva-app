@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import PlayerAvatar from '../components/PlayerAvatar.jsx';
 
 const ROLE_LABELS = {
   owner: 'Dueño',
@@ -28,6 +29,7 @@ export default function PassportScreen({
   onOpenCourtDetail,
   onOpenFriends,
   onOpenAdmin = null,
+  onOpenAvatarShop = null,
   onChangeDemoRole = null,
   onGoToMap,
   onSignOut = null,
@@ -51,6 +53,7 @@ export default function PassportScreen({
   const totalCourts = courts.length;
   const discoveryPercent =
     totalCourts > 0 ? Math.round((discoveredCount / totalCourts) * 100) : 0;
+  const pointsBalance = Number(currentUser.pointsBalance ?? 0);
 
   const badges = [
     {
@@ -140,22 +143,45 @@ export default function PassportScreen({
     }
   }
 
-  const previewInitials =
-    editInitials.replace(/\s+/g, '').toUpperCase().slice(0, 3) ||
-    getInitials(editName);
-
   return (
     <div className="h-full overflow-y-auto bg-surface-subtle p-5 pb-24">
       {/* Cabecera de perfil */}
       <div className="flex items-center gap-3.5">
-        <div className="relative flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-ink font-display text-xl font-extrabold text-emerald-soccer shadow-soft">
-          {currentUser.initials}
-          <span className="absolute -bottom-0.5 -right-0.5 flex h-6 w-6 items-center justify-center rounded-full border-2 border-surface-subtle bg-emerald-soccer text-ink">
-            <span className="material-symbols-outlined filled text-[14px]">
-              verified
+        {onOpenAvatarShop ? (
+          <button
+            type="button"
+            onClick={onOpenAvatarShop}
+            aria-label="Personalizar avatar y abrir tienda"
+            className="relative h-16 w-16 shrink-0 rounded-full transition active:scale-95"
+          >
+            <PlayerAvatar
+              config={currentUser.avatarConfig}
+              size={64}
+              className="rounded-full shadow-soft"
+              label={`Avatar de ${currentUser.name}`}
+            />
+            <span className="absolute -bottom-0.5 -right-0.5 flex h-6 w-6 items-center justify-center rounded-full border-2 border-surface-subtle bg-emerald-soccer text-ink">
+              <span className="material-symbols-outlined filled text-[14px]">
+                verified
+              </span>
             </span>
-          </span>
-        </div>
+          </button>
+        ) : (
+          <div className="relative h-16 w-16 shrink-0 rounded-full">
+            <PlayerAvatar
+              config={currentUser.avatarConfig}
+              size={64}
+              className="rounded-full shadow-soft"
+              label={`Avatar de ${currentUser.name}`}
+            />
+            <span className="absolute -bottom-0.5 -right-0.5 flex h-6 w-6 items-center justify-center rounded-full border-2 border-surface-subtle bg-emerald-soccer text-ink">
+              <span className="material-symbols-outlined filled text-[14px]">
+                verified
+              </span>
+            </span>
+          </div>
+        )}
+
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-1.5">
             <h1 className="truncate font-display text-2xl font-extrabold text-ink">
@@ -189,6 +215,7 @@ export default function PassportScreen({
             </span>
           </p>
         </div>
+
         {onUpdateProfile && (
           <button
             type="button"
@@ -271,10 +298,43 @@ export default function PassportScreen({
         </div>
       </div>
 
+      {/* Acceso a Avatar y Tienda */}
+      {onOpenAvatarShop && (
+        <button
+          type="button"
+          onClick={onOpenAvatarShop}
+          className="mt-4 flex w-full items-center gap-3 rounded-card border border-outline-soft bg-surface p-3.5 text-left shadow-soft transition hover:bg-surface-container active:scale-[0.99]"
+        >
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-amber-100 text-amber-600">
+            <span className="material-symbols-outlined filled text-[22px]">
+              checkroom
+            </span>
+          </div>
+          <div className="min-w-0 flex-1">
+            <p className="font-display text-sm font-bold text-ink">
+              Avatar y Tienda
+            </p>
+            <p className="mt-0.5 text-[11px] text-ink-muted">
+              Personaliza jersey, fondo y accesorios con tus puntos
+            </p>
+          </div>
+          <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-amber-100 px-2.5 py-0.5 font-mono text-[11px] font-extrabold text-amber-900">
+            <span className="material-symbols-outlined filled text-[12px] text-amber-600">
+              stars
+            </span>
+            {pointsBalance} pts
+          </span>
+          <span className="material-symbols-outlined text-[20px] text-ink-muted">
+            chevron_right
+          </span>
+        </button>
+      )}
+
       {/* Acceso a Amigos y red deportiva */}
       <button
+        type="button"
         onClick={onOpenFriends}
-        className="mt-4 flex w-full items-center gap-3 rounded-card border border-outline-soft bg-surface p-3.5 text-left shadow-soft transition active:scale-[0.99]"
+        className="mt-3 flex w-full items-center gap-3 rounded-card border border-outline-soft bg-surface p-3.5 text-left shadow-soft transition active:scale-[0.99]"
       >
         <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-emerald-tint text-emerald-deep">
           <span className="material-symbols-outlined text-[22px]">group</span>
@@ -321,6 +381,7 @@ export default function PassportScreen({
               </div>
             </div>
             <button
+              type="button"
               onClick={onToggleWantToPlay}
               aria-label="Activar modo Hoy quiero jugar"
               className={`relative h-6 w-11 shrink-0 rounded-full transition ${
@@ -351,6 +412,7 @@ export default function PassportScreen({
               </div>
             </div>
             <button
+              type="button"
               onClick={onTogglePrivacy}
               aria-label="Cambiar visibilidad de perfil en retas"
               className={`relative h-6 w-11 shrink-0 rounded-full transition ${
@@ -481,6 +543,7 @@ export default function PassportScreen({
             return (
               <button
                 key={court.id}
+                type="button"
                 onClick={() => onOpenCourtDetail(court.id)}
                 className={`flex w-full items-center gap-3 rounded-card border p-3.5 text-left transition active:scale-[0.99] ${
                   court.discovered
@@ -530,6 +593,7 @@ export default function PassportScreen({
         </div>
 
         <button
+          type="button"
           onClick={onGoToMap}
           className="mt-4 flex w-full items-center justify-center gap-1.5 rounded-full border border-outline-soft bg-surface py-2.5 text-xs font-bold text-ink shadow-soft transition active:scale-[0.98]"
         >
@@ -629,9 +693,11 @@ export default function PassportScreen({
 
             {/* Vista previa */}
             <div className="flex items-center gap-3 rounded-xl border border-outline-soft bg-surface-subtle p-3">
-              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-ink font-display text-base font-extrabold text-emerald-soccer">
-                {previewInitials}
-              </div>
+              <PlayerAvatar
+                config={currentUser.avatarConfig}
+                size={48}
+                label="Vista previa de avatar"
+              />
               <div className="min-w-0">
                 <p className="truncate font-display text-sm font-bold text-ink">
                   {editName.trim() || 'Tu nombre'}
